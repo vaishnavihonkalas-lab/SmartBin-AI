@@ -1,0 +1,44 @@
+name: Train Smart Bin AI
+on:
+  workflow_dispatch:
+  push:
+    branches: [python-reconstruction]
+    paths:
+      - '.github/workflows/train.yml'
+      - '*.py'
+      - 'requirements.txt'
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q .
+      - run: python train.py
+      - name: Verify saved model inference
+        run: |
+          python - <<'PY'
+          import numpy as np
+          from dataset import SIZE
+          from predict import Predictor
+          p = Predictor()
+          y = p.model.predict(np.zeros((1,SIZE,SIZE,3),dtype=np.uint8),verbose=0)
+          assert y.shape == (1,4) and np.isfinite(y).all()
+          assert np.allclose(y.sum(axis=1),1,atol=1e-5)
+          print('Saved model inference smoke test passed')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smartbin-training-results
+          path: |
+            results/
+            models/
+          if-no-files-found: warn
