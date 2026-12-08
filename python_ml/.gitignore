@@ -1,0 +1,6 @@
+dataset/
+models/
+reports/
+.venv/
+__pycache__/
+*.db
